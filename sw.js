@@ -1,6 +1,6 @@
 /* Keeps the app itself available offline and shows job alerts. Job sites and AI calls are never touched.
    Raise VERSION after changing any file so installed copies update. */
-const VERSION = "jobradar-4";
+const VERSION = "jobradar-5";
 const SHELL = ["./", "index.html", "app.js", "core.js", "visa.js", "boards.js", "data/lists.json", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("jobradar-") && x !== VERSION).map((x) => caches.delete(x)))).then(() => self.clients.claim())));

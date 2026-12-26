@@ -452,17 +452,20 @@ function track(j, st) {
   saveTracked(); drawNav(); return t;
 }
 const nowScore = (j, d) => J.score(J.blocksText(d.blocks), j);
-const repaint = (j, ...pages) => { const p = top(); if (p && p.id === j.id && pages.includes(p.p)) drawPage(); if (tab === "apps") drawApps(); };
-/* writes whatever is still missing, one after the other */
+const repaint = (j, ...pages) => {
+  const p = top(); if (p && p.id === j.id && pages.includes(p.p)) { const q = $("#aq"), v = q && q.value, f = q && document.activeElement === q; drawPage(); const n = $("#aq"); if (v && n) { n.value = v; if (f) n.focus(); } }
+  if (tab === "apps") drawApps();
+};
+/* writes whatever is still missing, all at once */
 async function prepare(j) {
   if (!j.desc || ui.busy["all" + j.id]) return; ui.busy["all" + j.id] = 1;
   try {
     const r = resumeFor(j); track(j);
-    if (!docs(j)[cvKey()]) await makeCv(j, r); if (!docs(j).letter) await makeLetter(j, r); if (!docs(j).msg) await makeMsg(j, r);
+    await Promise.all([docs(j)[cvKey()] || makeCv(j, r), docs(j).letter || makeLetter(j, r), docs(j).msg || makeMsg(j, r)]);
   } finally { delete ui.busy["all" + j.id]; repaint(j, "apply"); }
 }
 function stepRow(j, k, name, page, sub) {
-  const b = ui.busy[k + j.id], e = ui.err[k + j.id];
+  const x = (k === "cv" ? cvKey() : k) + j.id, b = ui.busy[x], e = ui.err[x];
   return `<button class="li" ${e && !b ? `data-a="retry" data-v="${k}"` : `data-a="to" data-v="${page}"`}><div><b>${name}</b><span${e && !b ? ' class="r"' : ""}>${esc(b && b !== 1 ? b : e && !b ? e : sub || "Waiting")}</span></div>${b ? `<div class="spin" style="flex:none"></div>` : e ? `<em>Try again</em>` : sub ? `<em>Ready</em>${ic("chev", 20)}` : ""}</button>`;
 }
 function answers(j) {
@@ -491,9 +494,11 @@ PAGES.apply = (j) => {
 };
 const again = (k) => `<button class="ib" data-a="redo" data-v="${k}" aria-label="Write it again">${ic("redo", 23)}</button>`;
 const files = (k) => `<button class="btn p" data-a="word" data-v="${k}">Word</button><button class="btn" data-a="pdf" data-v="${k}">PDF</button><button class="btn" data-a="copyDoc" data-v="${k}">Copy</button>`;
-const waiting = (t) => `<div class="wait"><div class="spin"></div><p id="step">${esc(t)}</p></div>`, failed = (e, k) => `<div class="note">${esc(e)}<br><button class="btn" data-a="retry" data-v="${k}">Try again</button></div>`;
+/* shows how long a wait has lasted */
+let waitFrom = 0; setInterval(() => { const e = $("#secs"); if (!e) { waitFrom = 0; return; } waitFrom = waitFrom || Date.now(); const n = Math.round((Date.now() - waitFrom) / 1000); if (n > 2) e.textContent = `${n} seconds`; }, 1000);
+const waiting = (t) => `<div class="wait"><div class="spin"></div><div><p id="step">${esc(t)}</p><p class="mut sm" id="secs"></p></div></div>`, failed = (e, k) => `<div class="note">${esc(e)}<br><button class="btn" data-a="retry" data-v="${k}">Try again</button></div>`;
 PAGES.cv = (j) => {
-  const r = resumeFor(j), key = cvKey(), d = docs(j)[key], b = ui.busy["cv" + j.id], e = ui.err["cv" + j.id], tg = cfg.gem ? `<div style="margin-top:14px">${seg("mode", [["ai", "AI rewrite"], ["own", "My own words"]], cfg.mode)}</div>` : "";
+  const r = resumeFor(j), key = cvKey(), d = docs(j)[key], b = ui.busy[key + j.id], e = ui.err[key + j.id], tg = cfg.gem ? `<div style="margin-top:14px">${seg("mode", [["ai", "AI rewrite"], ["own", "My own words"]], cfg.mode)}</div>` : "";
   if (b) return { title: "Resume", sub: esc(j.co), body: tg + waiting(b === 1 ? "Working on it" : b) }; if (e) return { title: "Resume", sub: esc(j.co), body: tg + failed(e, "cv") };
   if (!d) { setTimeout(() => makeCv(j, r), 0); return { title: "Resume", sub: esc(j.co), body: tg + waiting("Working on it") }; }
   const s = nowScore(j, d), was = (scoreJob(j) || {}).score;
@@ -540,21 +545,24 @@ function drawCheck(iss, own, w, d, src) {
   e.innerHTML = `<h3>Does it read like you?</h3><ul class="ck box in" style="margin-top:0">${row(own >= 60, `${own}% of the wording comes from ${src}`)}${iss.length ? iss.map((i) => row(false, esc(i.t) + (by.get(i.id) ? `<br><span class="mut sm">${esc(by.get(i.id).slice(0, 70))}${by.get(i.id).length > 70 ? "..." : ""}</span>` : ""))).join("") : row(true, "No stock phrases or machine-like patterns found")}${w > 1000 ? row(false, `${w} words is long. Aim for two pages at most`) : ""}</ul><p class="mut sm" style="margin-top:8px">AI detectors are unreliable and can flag anyone's writing, so nobody can promise a pass. Changing a few lines yourself helps more than anything else.</p>`;
 }
 async function makeCv(j, r) {
-  const mode = cfg.gem ? cfg.mode : "own", key = "cv" + mode, k = "cv" + j.id; if (ui.busy[k]) return; delete ui.err[k];
-  const say = (t) => { ui.busy[k] = t; const s = top() && top().id === j.id && top().p === "cv" && $("#step"); if (s) s.textContent = t; else repaint(j, "cv", "apply"); };
+  const mode = cfg.gem ? cfg.mode : "own", key = "cv" + mode, k = key + j.id; if (ui.busy[k]) return; delete ui.err[k];
+  const say = (t) => { ui.busy[k] = t; if (cvKey() !== key) return; const s = top() && top().id === j.id && top().p === "cv" && $("#step"); if (s) s.textContent = t; else repaint(j, "cv", "apply"); };
   const st = stamp(r); ui.busy[k] = 1;
   try {
     if (mode === "own") track(j).docs[key] = { blocks: J.tailorOwn(r.text, j, cfg.facts.filter((f) => J.jobTerms(j).some((t) => t.term === f))), rid: r.id, stamp: st, notes: [] };
     else {
       const P = J.parseResume(r.text), ex = cfg.facts, terms = J.jobTerms(j).filter((t) => J.hasTerm(r.text + "\n" + ex.join("\n"), t.term)).map((t) => t.term), req = J.AI.resume(P, j, ex, terms);
-      say("Rewriting it for this job"); let o = await gemini(req);
+      say("Rewriting it for this job"); let o = J.tidyAI(await gemini(req), P);
       const c = J.checkAI(o, r.text, ex);
-      if (c.prob.length) { say("Checking facts and wording"); try { const o2 = await gemini({ prompt: J.AI.repair(o, c.prob.slice(0, 25)), schema: req.schema }); const c2 = J.checkAI(o2, r.text, ex); if (c2.hard.length + c2.lost.length <= c.hard.length + c.lost.length && c2.prob.length <= c.prob.length) o = o2; } catch {} }
+      if (c.lost.length || c.hard.some((h) => h.k && h.k !== "summary")) {          // a job is wrong or missing: only then all of it again
+        say("Putting your jobs right"); try { const o2 = J.tidyAI(await gemini({ prompt: req.prompt + "\n\nAn earlier attempt had these mistakes. Avoid them:\n" + c.prob.slice(0, 12).map((x) => "- " + x).join("\n"), schema: req.schema }), P), c2 = J.checkAI(o2, r.text, ex); if (c2.hard.length + c2.lost.length < c.hard.length + c.lost.length) o = o2; } catch {}
+      }
+      const weak = J.weakLines(o, r.text, ex); if (weak.length) { say(`Correcting ${n1(weak.length, "line")}`); try { o = J.applyFixes(o, (await gemini(J.AI.fixLines(weak))).lines, r.text, ex); } catch {} }
       track(j).docs[key] = { ...J.assembleAI(o, r.text, ex), rid: r.id, stamp: st };
     }
     saveTracked();
   } catch (e) { ui.err[k] = e.message || "Something went wrong"; }
-  delete ui.busy[k]; repaint(j, "cv", "apply");
+  delete ui.busy[k]; if (cvKey() === key) repaint(j, "cv", "apply");
 }
 async function makeLetter(j, r) {
   const k = "letter" + j.id; if (ui.busy[k]) return; delete ui.err[k]; ui.busy[k] = "Writing it"; repaint(j, "letter", "apply");
@@ -587,28 +595,29 @@ async function makePrep(j) {
 }
 
 /* ───────── Gemini ───────── */
-let models = null, badModels = {};
+let models = null, asking = null, badModels = {}; const plain = new Set();
 const GEM = "https://generativelanguage.googleapis.com/v1beta/";
 async function gem(path, key, body) {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 120000); let r;
-  try { r = await fetch(GEM + path, { method: body ? "POST" : "GET", headers: { "x-goog-api-key": key, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body), signal: c.signal, credentials: "omit" }); }
+  const c = new AbortController(), t = setTimeout(() => c.abort(), body ? 60000 : 15000); let r, d;
+  try { r = await fetch(GEM + path, { method: body ? "POST" : "GET", headers: { "x-goog-api-key": key, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body), signal: c.signal, credentials: "omit" }); d = await r.json().catch((e) => { if (c.signal.aborted) throw e; return {}; }); }
   catch { throw Object.assign(new Error(c.signal.aborted ? "Gemini took too long. Try again." : "Could not reach Gemini. Check your connection."), { code: 0 }); } finally { clearTimeout(t); }
-  const d = await r.json().catch(() => ({}));
   if (!r.ok) { const m = (d.error || {}).message || ""; throw Object.assign(new Error(/API key/i.test(m) || r.status === 401 || r.status === 403 ? "Google did not accept the Gemini key. Check it under You." : r.status === 429 ? "Gemini's free limit is used up for now. Wait a minute and try again, or use My own words." : `Gemini had a problem (${r.status}). Try again.`), { code: r.status, key: /API key/i.test(m) }); }
   return d;
 }
 async function gemini({ prompt, schema }) {
   if (!navigator.onLine) throw new Error("You're offline. The rewrite needs a connection.");
-  if (!models) models = J.pickModels((await gem("models?pageSize=1000", cfg.gem)).models);
+  if (!models) { asking = asking || gem("models?pageSize=1000", cfg.gem).then((d) => (models = J.pickModels(d.models))).finally(() => { asking = null; }); await asking; }
   const now = Date.now(); let last;
   const list = models.filter((m) => !(badModels[m] > now));
   for (const m of list.length ? list : models) {
     for (let i = 0; i < 2; i++) {
+      if (last && Date.now() - now > 90000) throw last;
+      const bare = plain.has(m);
       try {
-        const d = await gem(`models/${m}:generateContent`, cfg.gem, { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } });
+        const d = await gem(`models/${m}:generateContent`, cfg.gem, { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, ...(bare ? {} : { thinkingConfig: J.thinking(m) }) } });
         const c = (d.candidates || [])[0], t = ((c && c.content && c.content.parts) || []).filter((x) => !x.thought).map((x) => x.text || "").join("");
         try { return JSON.parse(t.replace(/^```(?:json)?|```$/g, "").trim()); } catch { last = new Error("Gemini sent an unreadable answer. Try again."); continue; }
-      } catch (e) { last = e; if (e.key || e.code === 401 || e.code === 403) throw e; badModels[m] = now + (e.code === 404 ? DAY : 6e4); break; }
+      } catch (e) { last = e; if (e.key || e.code === 401 || e.code === 403) throw e; if (e.code === 400 && !bare) { plain.add(m); continue; } badModels[m] = now + (e.code === 404 ? DAY : 6e4); break; }
     }
   }
   throw last;

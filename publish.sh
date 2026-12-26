@@ -17,7 +17,6 @@ n="$(git ls-files | wc -l | tr -d ' ')"
 git diff --cached --quiet || git commit -q -m "JobRadar"
 
 if gh repo view "$repo" >/dev/null 2>&1; then
-  if [ -n "$(gh api "repos/$repo/contents/Projects" --jq '.[0].name' 2>/dev/null || true)" ]; then stop "$repo still holds the wrong upload. Delete that repository first."; fi
   [ "$(gh repo view "$repo" --json visibility --jq .visibility)" = "PUBLIC" ] || stop "$repo is private. Delete that repository first, then run this again."
 else
   gh repo create "$repo" --public >/dev/null
