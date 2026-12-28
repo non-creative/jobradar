@@ -112,6 +112,13 @@ function writeIndex(res, texts) {
   for (const b of B.list) if (b.kind === "wd") { const t = texts[key(b)] || {}, o = {}; for (const e in t) o[e] = t[e].d; if (Object.keys(o).length) fs.writeFileSync(path.join(SITE, "data/wd", J.hash(b.slug) + ".json"), JSON.stringify(o)); }
 }
 
+/* which keywords the open roles ask for, for the resume builder. Titles and keywords only */
+function writeAds(res) {
+  const K = require("../resume/keywords.js"); K.setData(JSON.parse(fs.readFileSync(path.join(ROOT, "resume/roles.json"), "utf8")));
+  const now = Date.now(), all = Object.values(res).flatMap((r) => r.j || []);
+  for (const cc of CCS) { const f = K.adsFile(all.filter((j) => j.cc.includes(cc) && now - j.posted < J.KEEP_DAYS * DAY)); fs.writeFileSync(path.join(SITE, `data/ads-${cc}.json`), JSON.stringify(f)); say(`${cc}: keywords read from ${f.ads.length} roles`); }
+}
+
 /* ───────── alerts ───────── */
 function alertCode(strict) {
   const s = (process.env.JOBRADAR_ALERTS || "").trim(); if (!s) return null;
@@ -140,13 +147,14 @@ function notes({ known, list }, c) {
 }
 
 /* ───────── the two steps ───────── */
-const FILES = ["index.html", "app.js", "core.js", "visa.js", "boards.js", "sw.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "lib"];
+const FILES = ["index.html", "app.js", "core.js", "visa.js", "boards.js", "sw.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "lib", "resume"];
 async function build() {
   fs.rmSync(SITE, { recursive: true, force: true });
   for (const f of [...FILES, "data"]) if (fs.existsSync(path.join(ROOT, f))) fs.cpSync(path.join(ROOT, f), path.join(SITE, f), { recursive: true });
   const repo = process.env.GITHUB_REPOSITORY || "", stamp = (alert) => fs.writeFileSync(path.join(SITE, "data/build.json"), JSON.stringify({ at: Date.now(), repo, alert })); stamp(null);   // the app itself is ready from here on
   const state = read("state.json", { first: {} }), c = alertCode(), L = await lists(); writeLists(L);
   const old = read("boards.json", {}), { out, texts } = await boards(old, state); writeIndex(out, texts);
+  try { writeAds(out); } catch (e) { say(`::warning::The keywords for the resume builder were not updated: ${e.message}`); }
   const left = read("outbox.json", []).filter((n) => Date.now() - (n.at || 0) < DAY);      // written by an earlier run that could not send them
   write("outbox.json", c ? [...left, ...notes(await matches(c, out, L, state), c).map((n) => ({ ...n, at: Date.now() }))].slice(-8) : []);
   for (const k in out) for (const j of out[k].j) delete j.desc; write("boards.json", out);
@@ -161,7 +169,7 @@ async function send() {
   if (bad && !ok && a.told !== bad) { a.told = bad; process.exitCode = 1; say(bad === "ended" ? "::error::Your phone no longer accepts these alerts. Open JobRadar, You, Alerts and set them up again." : "::error::The push service did not take the alert."); }
   if (ok) a.told = ""; write("state.json", state);
 }
-module.exports = { parseDutch, parseBritish, matchList, notes, matches, regOf, build, send };
+module.exports = { parseDutch, parseBritish, matchList, notes, matches, regOf, build, send, writeAds };
 if (require.main === module) {
   const step = { build, send }[process.argv[2]];
   if (!step) { say("Use: node tools/update.js build | send"); process.exitCode = 1; }

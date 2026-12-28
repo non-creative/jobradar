@@ -715,7 +715,7 @@ function tidyImport(text) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 const CONTACT = /@|https?:\/\/|www\.|\+?\d[\d\s().-]{7,}|linkedin|github|behance|dribbble|\b[a-z0-9-]+\.(com|online|io|dev|me|nl|net|design|co)\b/i;
-const ROLE = /design|analy|scien|engineer|develop|manager|research|consult|specialist|lead|architect|product|director|strateg|writer|market|owner|\bux\b|\bui\b/i;
+const ROLE = /design|analy|scien|engineer|develop|manager|research|consult|specialist|lead|architect|product|director|strateg|writer|market|owner|\bux\b|\bui\b|nurse|teach|lectur|professor|accountant|bookkeep|driver|\bcook\b|chef\b|baker|officer|assistant|coordinator|administrator|technician|operat|therap|pharmac|physician|doctor|dentist|dental|midwife|paramedic|carer\b|caregiver|lawyer|attorney|counsel|legal|mechanic|electrician|plumber|carpenter|welder|painter|worker|clerk|cashier|\bsales\b|executive|representative|associate|\bagent\b|advis[eo]r|planner|buyer|controller|auditor|recruiter|trainer|\bcoach\b|editor|journalist|photograph|translator|interpreter|barista|waiter|waitress|\bhost(?:ess)?\b|clean(?:er|ing)|supervisor|surveyor|\bpilot\b|secretary|receptionist|veterinar|biolog|chemist|physicist|statistic|econom|actuar|librarian|gardener|hairdresser|\bguard\b|firefighter|programmer|tester|intern\b|trainee|student|graduate|founder|freelance|artist|psycholog/i;
 function parseResume(text) {
   const head = [], sections = []; let cur = null;
   for (const l of String(text || "").replace(/\r/g, "").split("\n")) {
@@ -1051,20 +1051,21 @@ function zip(files) {
   return out;
 }
 const xe = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-function docx(bl, title) {
+function docx(bl, title, o = {}) {
+  const font = o.font || "Calibri", z = (o.size || 11) / 11, S = (n) => Math.round(n * z), G = (n) => Math.round(n * (o.tight ? 0.6 : 1));
   const ST = { h1: "Title", headline: "Headline", contact: "Contact", h2: "Heading1", h3: "Heading2", meta: "Meta", p: "Normal", li: "ListBullet" };
-  const body = bl.map((b) => `<w:p><w:pPr><w:pStyle w:val="${ST[b.t] || "Normal"}"/></w:pPr><w:r><w:t xml:space="preserve">${xe(b.x)}</w:t></w:r></w:p>`).join("");
+  const body = bl.map((b) => `<w:p><w:pPr><w:pStyle w:val="${ST[b.t] || "Normal"}"/></w:pPr>${b.bold ? `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${xe(b.x.slice(0, b.bold))}</w:t></w:r>` : ""}<w:r><w:t xml:space="preserve">${xe(b.x.slice(b.bold || 0))}</w:t></w:r></w:p>`).join("");
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   const st = (id, name, ppr, rpr, extra = "") => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/>${id === "Normal" ? "" : '<w:basedOn w:val="Normal"/>'}${extra}<w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault></w:docDefaults>`
-    + st("Normal", "Normal", '<w:spacing w:after="80" w:line="264" w:lineRule="auto"/>', "").replace('w:type="paragraph"', 'w:type="paragraph" w:default="1"')
-    + st("Title", "Title", '<w:spacing w:after="20"/>', '<w:b/><w:sz w:val="36"/><w:szCs w:val="36"/>')
-    + st("Headline", "Headline", '<w:spacing w:after="20"/>', '<w:sz w:val="24"/><w:szCs w:val="24"/>')
-    + st("Contact", "Contact", '<w:spacing w:after="120"/>', '<w:color w:val="404040"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
-    + st("Heading1", "heading 1", '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="2" w:color="808080"/></w:pBdr><w:spacing w:before="220" w:after="80"/><w:outlineLvl w:val="0"/>', '<w:b/><w:sz w:val="24"/><w:szCs w:val="24"/>')
-    + st("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="120" w:after="0"/><w:outlineLvl w:val="1"/>', "<w:b/>")
-    + st("Meta", "Meta", '<w:keepNext/><w:spacing w:after="40"/>', '<w:color w:val="404040"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
-    + st("ListBullet", "List Bullet", '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="40"/><w:ind w:left="284" w:hanging="284"/>', "") + "</w:styles>";
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/><w:sz w:val="${S(22)}"/><w:szCs w:val="${S(22)}"/><w:lang w:val="${o.us ? "en-US" : "en-GB"}"/></w:rPr></w:rPrDefault></w:docDefaults>`
+    + st("Normal", "Normal", `<w:spacing w:after="${G(80)}" w:line="${o.tight ? 240 : 264}" w:lineRule="auto"/>`, "").replace('w:type="paragraph"', 'w:type="paragraph" w:default="1"')
+    + st("Title", "Title", `<w:spacing w:after="${G(20)}"/>`, `<w:b/><w:sz w:val="${S(36)}"/><w:szCs w:val="${S(36)}"/>`)
+    + st("Headline", "Headline", `<w:spacing w:after="${G(20)}"/>`, `<w:sz w:val="${S(24)}"/><w:szCs w:val="${S(24)}"/>`)
+    + st("Contact", "Contact", `<w:spacing w:after="${G(120)}"/>`, `<w:color w:val="404040"/><w:sz w:val="${S(20)}"/><w:szCs w:val="${S(20)}"/>`)
+    + st("Heading1", "heading 1", `<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="2" w:color="808080"/></w:pBdr><w:spacing w:before="${G(220)}" w:after="${G(80)}"/><w:outlineLvl w:val="0"/>`, `<w:b/><w:sz w:val="${S(24)}"/><w:szCs w:val="${S(24)}"/>`)
+    + st("Heading2", "heading 2", `<w:keepNext/><w:spacing w:before="${G(120)}" w:after="0"/><w:outlineLvl w:val="1"/>`, "<w:b/>")
+    + st("Meta", "Meta", `<w:keepNext/><w:spacing w:after="${G(40)}"/>`, `<w:color w:val="404040"/><w:sz w:val="${S(20)}"/><w:szCs w:val="${S(20)}"/>`)
+    + st("ListBullet", "List Bullet", `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="${G(40)}"/><w:ind w:left="284" w:hanging="284"/>`, "") + "</w:styles>";
   const num = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="284" w:hanging="284"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
   const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", P = "http://schemas.openxmlformats.org/package/2006/", M = "application/vnd.openxmlformats-officedocument.wordprocessingml.";
   return zip([
@@ -1073,7 +1074,7 @@ function docx(bl, title) {
     ["docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="${P}metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xe(title || "")}</dc:title><dc:creator>${xe((bl.find((b) => b.t === "h1") || {}).x || "")}</dc:creator></cp:coreProperties>`],
     ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${R}/numbering" Target="numbering.xml"/></Relationships>`],
     ["word/styles.xml", styles], ["word/numbering.xml", num],
-    ["word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1021" w:right="1077" w:bottom="1021" w:left="1077" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ["word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz ${o.us ? 'w:w="12240" w:h="15840"' : 'w:w="11906" w:h="16838"'}/><w:pgMar w:top="${o.tight ? 840 : 1021}" w:right="${o.tight ? 840 : 1077}" w:bottom="${o.tight ? 840 : 1021}" w:left="${o.tight ? 840 : 1077}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`],
   ]);
 }
 /* text of word/document.xml */
